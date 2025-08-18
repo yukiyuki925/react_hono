@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 
 type BookManager = {
   id: number;
@@ -13,6 +14,18 @@ const books: BookManager[] = [
 ];
 
 const app = new Hono();
+
+app.use(
+  "/*",
+  cors({
+    origin: ["http://localhost:5173"],
+    allowMethods: ["GET", "POST", "PUT", "DELETE"],
+    allowHeaders: ["Content-type", "Authorization"],
+    exposeHeaders: ["Content-Length"],
+    maxAge: 3600,
+    credentials: true,
+  })
+);
 
 app.get("/", (c) => {
   return c.text("Hello Hono!");
@@ -34,6 +47,10 @@ app.post("/books", async (c) => {
   const body = await c.req.json();
   const name = body.name;
 
+  if (!name) {
+    return c.json({ error: "書籍が見つかりません" }, 400);
+  }
+
   const newBook = {
     id: books.length + 1,
     name: name,
@@ -45,6 +62,21 @@ app.post("/books", async (c) => {
 });
 
 // book edit
+app.put("/books/:id", async (c) => {
+  const id = c.req.param("id");
+  const body = await c.req.json();
+  const status = body.status;
+
+  const book = books.find((book) => book.id === Number(id));
+
+  if (!book) {
+    return c.json({ error: "書籍が見つかりません" });
+  }
+
+  book.status = status;
+
+  return c.json(book);
+});
 
 serve(
   {
